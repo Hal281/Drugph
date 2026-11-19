@@ -27,10 +27,26 @@ class _PatientEditDialogState extends State<PatientEditDialog> {
   late TextEditingController _heightCtrl;
   late TextEditingController _ageCtrl;
   late TextEditingController _ageMonthsCtrl;
+  late TextEditingController _pnaDaysCtrl;
+  late TextEditingController _gaWeeksCtrl;
+  late TextEditingController _birthWeightCtrl;
   late TextEditingController _scrCtrl;
   late TextEditingController _allergiesCtrl;
   late Sex _sex;
   bool _isScrStable = true;
+
+  void _onAgeInputChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _isNeonatalAgeInput {
+    final age = int.tryParse(_ageCtrl.text.trim());
+    if (age != 0) return false;
+    final monthsText = _ageMonthsCtrl.text.trim();
+    if (monthsText.isEmpty) return true;
+    final months = int.tryParse(monthsText);
+    return months != null && months < 1;
+  }
 
   @override
   void initState() {
@@ -43,22 +59,35 @@ class _PatientEditDialogState extends State<PatientEditDialog> {
     _ageCtrl = TextEditingController(text: p?.ageYears.toString() ?? '');
     _ageMonthsCtrl =
         TextEditingController(text: p?.ageMonths?.toString() ?? '');
+    _pnaDaysCtrl =
+        TextEditingController(text: p?.postnatalAgeDays?.toString() ?? '');
+    _gaWeeksCtrl =
+        TextEditingController(text: p?.gestationalAgeWeeks?.toString() ?? '');
+    _birthWeightCtrl =
+        TextEditingController(text: p?.birthWeightKg?.toString() ?? '');
     _scrCtrl = TextEditingController(
       text: p?.serumCreatinineMgDl?.toString() ?? '',
     );
     _allergiesCtrl = TextEditingController(text: p?.allergies.join(', ') ?? '');
     _sex = p?.sex ?? Sex.male;
     _isScrStable = p?.isScrStable ?? true;
+    _ageCtrl.addListener(_onAgeInputChanged);
+    _ageMonthsCtrl.addListener(_onAgeInputChanged);
   }
 
   @override
   void dispose() {
+    _ageCtrl.removeListener(_onAgeInputChanged);
+    _ageMonthsCtrl.removeListener(_onAgeInputChanged);
     _nameCtrl.dispose();
     _hnCtrl.dispose();
     _weightCtrl.dispose();
     _heightCtrl.dispose();
     _ageCtrl.dispose();
     _ageMonthsCtrl.dispose();
+    _pnaDaysCtrl.dispose();
+    _gaWeeksCtrl.dispose();
+    _birthWeightCtrl.dispose();
     _scrCtrl.dispose();
     _allergiesCtrl.dispose();
     super.dispose();
@@ -76,8 +105,14 @@ class _PatientEditDialogState extends State<PatientEditDialog> {
       return;
     }
 
+    final isNeonate = age == 0 && (ageMonths == null || ageMonths < 1);
+    final pnaDays = isNeonate ? int.tryParse(_pnaDaysCtrl.text.trim()) : null;
+    final gaWeeks = isNeonate ? int.tryParse(_gaWeeksCtrl.text.trim()) : null;
+    final birthWt =
+        isNeonate ? double.tryParse(_birthWeightCtrl.text.trim()) : null;
+
     // Precise renal clearance calculation: Cockcroft-Gault (Winter 2012 Auto-Weight) for >= 18y,
-    // Bedside Schwartz eGFR for pediatric (< 18y)
+    // Bedside Schwartz eGFR for pediatric (1 <= age < 18y). Disabled for < 1y / neonates (< 28 days).
     double? crcl;
     double? egfr;
     if (scr != null && scr > 0) {
@@ -112,10 +147,14 @@ class _PatientEditDialogState extends State<PatientEditDialog> {
       heightCm: ht,
       ageYears: age,
       ageMonths: ageMonths,
+      postnatalAgeDays: pnaDays,
+      gestationalAgeWeeks: gaWeeks,
+      birthWeightKg: birthWt,
       sex: _sex,
       serumCreatinineMgDl: scr,
       creatinineClearanceMlMin: crcl,
-      eGfrMlMinPer173m2: egfr ?? (age < 18 ? widget.initialPatient?.eGfrMlMinPer173m2 : null),
+      eGfrMlMinPer173m2:
+          egfr ?? (age >= 1 && age < 18 ? widget.initialPatient?.eGfrMlMinPer173m2 : null),
       isScrStable: _isScrStable,
       isPregnant: widget.initialPatient?.isPregnant ?? false,
       hepaticImpairment: widget.initialPatient?.hepaticImpairment,
@@ -127,6 +166,108 @@ class _PatientEditDialogState extends State<PatientEditDialog> {
 
     PatientSession.instance.savePatient(newPatient, setAsCurrent: true);
     Navigator.pop(context);
+  }
+
+  Widget _buildNeonatalSection() {
+    final t = widget.isThai;
+    return Container(
+      key: const Key('patient_dialog_neonatal_section'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFFCD34D)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.child_care_rounded,
+                size: 18,
+                color: Color(0xFF92400E),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  t
+                      ? 'ข้อมูลทารกแรกเกิด (< 28 วัน — NICU)'
+                      : 'Neonatal Parameters (< 28 Days — NICU)',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('patient_dialog_pna_days_field'),
+                  controller: _pnaDaysCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: t
+                        ? 'อายุหลังคลอด PNA (วัน 0–28)'
+                        : 'Postnatal Age PNA (days 0–28)',
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  key: const Key('patient_dialog_ga_weeks_field'),
+                  controller: _gaWeeksCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: t
+                        ? 'อายุครรภ์แรกเกิด GA (สัปดาห์ 22–44)'
+                        : 'Gestational Age GA (weeks 22–44)',
+                    isDense: true,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const Key('patient_dialog_birth_weight_field'),
+            controller: _birthWeightCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: t ? 'น้ำหนักแรกเกิด (kg)' : 'Birth Weight (kg)',
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            key: const Key('patient_dialog_neonatal_renal_notice'),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: const Color(0xFFFDE68A)),
+            ),
+            child: Text(
+              t
+                  ? 'หมายเหตุ: สูตร Bedside Schwartz และ Cockcroft-Gault ถูกปิดใช้งานสำหรับทารกแรกเกิด (< 28 วัน)'
+                  : 'Note: Bedside Schwartz and Cockcroft-Gault are disabled for neonates (< 28 days).',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Color(0xFF92400E),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -214,6 +355,10 @@ class _PatientEditDialogState extends State<PatientEditDialog> {
                   ),
                 ],
               ),
+              if (_isNeonatalAgeInput) ...[
+                const SizedBox(height: 12),
+                _buildNeonatalSection(),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: _scrCtrl,

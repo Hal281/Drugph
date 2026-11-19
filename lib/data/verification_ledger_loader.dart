@@ -7,12 +7,14 @@ class VerificationLedgerLoader {
   const VerificationLedgerLoader._();
 
   static const String assetPath = 'assets/data/verification_ledger.json';
+  static const String neonatalAssetPath =
+      'assets/data/neonatal_verification_ledger.json';
   static bool _hasAttemptedLoad = false;
 
-  /// Loads and activates the verification ledger JSON asset.
+  /// Loads and activates the Core and neonatal verification ledger JSON assets.
   ///
-  /// Gracefully leaves [VerificationLedgerService.currentLedger] untouched
-  /// (failing closed as unverified) if the asset bundle is unavailable.
+  /// Gracefully leaves ledgers untouched (failing closed as unverified) if an
+  /// asset bundle is unavailable.
   static Future<void> ensureLoaded({bool forceReload = false}) async {
     if (_hasAttemptedLoad && !forceReload) return;
     _hasAttemptedLoad = true;
@@ -21,6 +23,12 @@ class VerificationLedgerLoader {
       VerificationLedgerService.loadFromJsonString(rawJson);
     } catch (_) {
       // Fail closed: empty ledger treats every drug/regimen as unverified.
+    }
+    try {
+      final rawNeonatal = await rootBundle.loadString(neonatalAssetPath);
+      NeonatalFormulary.loadLedgerFromJsonString(rawNeonatal);
+    } catch (_) {
+      // Fail closed: empty ledger treats every neonatal regimen as unverified.
     }
   }
 }

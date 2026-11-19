@@ -47,6 +47,9 @@ class PatientSession {
     double? heightCm,
     int? ageYears,
     int? ageMonths,
+    int? postnatalAgeDays,
+    int? gestationalAgeWeeks,
+    double? birthWeightKg,
     Sex? sex,
     double? serumCreatinineMgDl,
     double? creatinineClearanceMlMin,
@@ -89,16 +92,17 @@ class PatientSession {
     }
 
     double? effectiveEgfr;
-    if (effAge < 18) {
+    if (effAge >= 1 && effAge < 18) {
       if (eGfrMlMinPer173m2 != null) {
         effectiveEgfr = eGfrMlMinPer173m2;
-      } else if (effScr != null && effScr > 0 && effAge >= 1 && effHeight > 0) {
+      } else if (effScr != null && effScr > 0 && effHeight > 0) {
         effectiveEgfr = RenalCalculator.bedsideSchwartz(
           heightCm: effHeight,
           serumCreatinineMgDl: effScr,
         );
       } else if (serumCreatinineMgDl == null &&
           existing != null &&
+          existing.ageYears >= 1 &&
           existing.ageYears < 18) {
         effectiveEgfr = existing.eGfrMlMinPer173m2;
       }
@@ -110,6 +114,10 @@ class PatientSession {
         heightCm: heightCm,
         ageYears: ageYears,
         ageMonths: ageMonths ?? existing.ageMonths,
+        postnatalAgeDays: postnatalAgeDays ?? existing.postnatalAgeDays,
+        gestationalAgeWeeks:
+            gestationalAgeWeeks ?? existing.gestationalAgeWeeks,
+        birthWeightKg: birthWeightKg ?? existing.birthWeightKg,
         sex: sex,
         serumCreatinineMgDl: effScr,
         creatinineClearanceMlMin: effectiveCrCl,
@@ -132,6 +140,9 @@ class PatientSession {
         heightCm: effHeight,
         ageYears: effAge,
         ageMonths: ageMonths,
+        postnatalAgeDays: postnatalAgeDays,
+        gestationalAgeWeeks: gestationalAgeWeeks,
+        birthWeightKg: birthWeightKg,
         sex: effSex,
         serumCreatinineMgDl: effScr,
         creatinineClearanceMlMin: effectiveCrCl,

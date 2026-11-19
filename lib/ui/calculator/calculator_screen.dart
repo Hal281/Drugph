@@ -13,6 +13,7 @@ import 'widgets/dosage_result_card.dart';
 import 'widgets/dosing_parameters_form.dart';
 import 'widgets/dosing_weight_logic_card.dart';
 import 'widgets/iv_diluent_compatibility_card.dart';
+import 'widgets/neonatal_dosing_card.dart';
 import 'widgets/patient_clinical_header.dart';
 import 'widgets/regimen_selector_section.dart';
 import 'widgets/side_effects_summary_card.dart';
@@ -280,7 +281,20 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     bool t, {
     required bool isWide,
   }) {
+    final currentPatient = PatientSession.instance.currentPatient.value;
+    final showNeonatalCard = currentPatient != null &&
+        currentPatient.isNeonatal &&
+        NeonatalFormulary.hasDrug(widget.drug.id);
+
     return [
+      if (showNeonatalCard) ...[
+        NeonatalDosingCard(
+          drug: widget.drug,
+          patient: currentPatient,
+          isThai: t,
+        ),
+        const SizedBox(height: 16),
+      ],
       if (state.status == CalculatorUiStatus.loading)
         _buildLoadingSkeleton()
       else if (state.hasCalculatedResult)

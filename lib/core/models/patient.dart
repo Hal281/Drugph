@@ -73,6 +73,16 @@ class Patient {
   /// Active Renal Replacement Therapy (RRT) modality (M1).
   final RenalReplacementMode renalReplacementMode;
 
+  /// Postnatal Age (PNA) in completed days since birth (WP-14 neonatal module).
+  /// Only meaningful for neonates; `null` when not entered.
+  final int? postnatalAgeDays;
+
+  /// Gestational Age (GA) at birth in completed weeks (WP-14 neonatal module).
+  final int? gestationalAgeWeeks;
+
+  /// Birth weight in kilograms (WP-14 neonatal module).
+  final double? birthWeightKg;
+
   /// Convenience alias for [patientName].
   String? get name => patientName;
 
@@ -104,6 +114,9 @@ class Patient {
     required this.isScrStable,
     this.activeDrugIds = const [],
     this.allergies = const [],
+    this.postnatalAgeDays,
+    this.gestationalAgeWeeks,
+    this.birthWeightKg,
   });
 
   // ---- Derived properties ----
@@ -114,8 +127,22 @@ class Patient {
   /// Whether this patient is pediatric (< 18 years).
   bool get isPediatric => ageYears < 18;
 
-  /// Whether this patient is neonatal (< 28 days ≈ < 1 month).
-  bool get isNeonatal => ageYears == 0 && (ageMonths == null || ageMonths! < 1);
+  /// Whether this patient is neonatal (≤ 28 days PNA, or < 1 month when PNA is not entered).
+  bool get isNeonatal {
+    if (ageYears != 0) return false;
+    final pna = postnatalAgeDays;
+    if (pna != null) return pna >= 0 && pna <= 28;
+    return ageMonths == null || ageMonths! < 1;
+  }
+
+  /// Postmenstrual Age (PMA) in completed weeks = GA (completed weeks) + PNA ~/ 7.
+  /// Returns `null` when GA or PNA is missing.
+  int? get postmenstrualAgeWeeks {
+    final ga = gestationalAgeWeeks;
+    final pna = postnatalAgeDays;
+    if (ga == null || pna == null) return null;
+    return ga + (pna ~/ 7);
+  }
 
   /// Whether this patient is an infant (1–12 months).
   bool get isInfant =>
@@ -155,6 +182,9 @@ class Patient {
     bool? isScrStable,
     List<String>? activeDrugIds,
     List<String>? allergies,
+    int? postnatalAgeDays = _sentinelInt,
+    int? gestationalAgeWeeks = _sentinelInt,
+    double? birthWeightKg = _sentinelDouble,
   }) {
     return Patient(
       id: id ?? this.id,
@@ -187,6 +217,14 @@ class Patient {
       isScrStable: isScrStable ?? this.isScrStable,
       activeDrugIds: activeDrugIds ?? this.activeDrugIds,
       allergies: allergies ?? this.allergies,
+      postnatalAgeDays: postnatalAgeDays == _sentinelInt
+          ? this.postnatalAgeDays
+          : postnatalAgeDays,
+      gestationalAgeWeeks: gestationalAgeWeeks == _sentinelInt
+          ? this.gestationalAgeWeeks
+          : gestationalAgeWeeks,
+      birthWeightKg:
+          birthWeightKg == _sentinelDouble ? this.birthWeightKg : birthWeightKg,
     );
   }
 

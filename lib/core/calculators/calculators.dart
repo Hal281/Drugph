@@ -9,3 +9,4 @@ export 'dose_rounder.dart';
 export 'pharmacist_calculator.dart';
 export 'tdm_calculator.dart';
 export 'child_pugh_calculator.dart';
+export 'neonatal_calculator.dart';

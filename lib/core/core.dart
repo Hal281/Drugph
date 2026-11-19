@@ -19,4 +19,5 @@ export 'domain/drug_tier_registry.dart';
 export 'domain/high_alert_registry.dart';
 export 'domain/pending_pharmacist_registry.dart';
 export 'domain/verification_ledger_service.dart';
+export 'domain/neonatal_formulary.dart';
 export 'audit/calculation_log.dart';
