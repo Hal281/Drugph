@@ -1,0 +1,35 @@
+name: Drugph Clinical & Engineering Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Zero-Error Clinical Calculation & Governance Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis (Zero Warnings/Errors)
+        run: flutter analyze
+
+      - name: Clinical Governance, Ledger & Neonatal Zero-Gap Gate
+        run: dart run tool/verify_clinical_governance.dart
+
+      - name: Full Zero-Regression Unit & Widget Test Suite
+        run: flutter test --no-pub -j 1 -r compact

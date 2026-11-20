@@ -750,5 +750,145 @@ void main() {
         expect(doseText, contains('40 mg'));
       },
     );
+
+    testWidgets(
+      'HospitalProfileConfigDialog opens from HistoryScreen, validates JSON, and applies Regional Pilot Hospital preset',
+      (tester) async {
+        HistoryService().clearLogs();
+        addTearDown(HistoryService().clearLogs);
+
+        HistoryService().addLog(
+          CalculationLog(
+            logId: 'HIST-HOSP-1',
+            timestamp: DateTime.utc(2026, 11, 20, 10, 0),
+            userId: 'clinician',
+            patientId: 'HN-111222',
+            drugName: 'Amoxicillin',
+            drugId: 'amoxicillin',
+            route: 'PO',
+            formulaUsed: 'Weight-based',
+            softwareVersion: '1.0.0',
+            inputs: const {'weightKg': 20.0},
+            result: const DosageResult(
+              success: true,
+              calculatedDose: 500.0,
+              roundedDose: 500.0,
+              doseUnit: DoseUnit.mg,
+              frequency: 'q12h',
+              formulaUsed: 'Weight-based',
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: HistoryScreen(isThai: false),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('history_configure_hospital_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('hospital_profile_config_dialog')),
+          findsOneWidget,
+        );
+
+        // Enter invalid JSON -> shows validation error banner
+        await tester.enterText(
+          find.byKey(const Key('hospital_profile_json_input')),
+          '{invalid json',
+        );
+        await tester.tap(find.byKey(const Key('hospital_profile_apply_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('hospital_profile_validation_error')),
+          findsOneWidget,
+        );
+
+        // Select Regional Pilot Hospital preset and apply
+        await tester.tap(
+          find.byKey(const Key('hospital_preset_regional_pilot')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('hospital_profile_apply_button')));
+        await tester.pumpAndSettle();
+
+        expect(
+          HospitalProfileService.activeProfile.hospitalId,
+          equals('thai_regional_pilot_hosp'),
+        );
+        expect(
+          find.textContaining('thai_regional_pilot_hosp'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    test(
+      'CoreFormularyV11Candidates (Cloxacillin, Oseltamivir, Ampicillin, Cefotaxime, Caffeine citrate, Phenobarbital) pass schema validation and deterministic calculation',
+      () {
+        expect(CoreFormularyV11Candidates.candidates.length, equals(6));
+        for (final candidate in CoreFormularyV11Candidates.candidates) {
+          expect(candidate.regimens.length, greaterThanOrEqualTo(2));
+          expect(candidate.provenance, isNotNull);
+          expect(candidate.provenance!.source, isNotEmpty);
+        }
+
+        const child20kg = Patient(
+          id: 'v11-child',
+          weightKg: 20.0,
+          heightCm: 115.0,
+          ageYears: 6,
+          sex: Sex.male,
+          isScrStable: true,
+        );
+
+        // Cloxacillin pediatric PO: 12.5 mg/kg * 20 kg = 250 mg q6h (125 mg/5 mL = 25 mg/mL -> 10 mL)
+        final cloxa = CoreFormularyV11Candidates.findById('cloxacillin')!;
+        final cloxaPedPo = cloxa.regimens[1];
+        final cloxaRes = PharmacistCalculator.calculateDose(
+          patient: child20kg,
+          drug: cloxa,
+          regimen: cloxaPedPo,
+        );
+        expect(cloxaRes.success, isTrue);
+        expect(cloxaRes.calculatedDose, equals(250.0));
+        expect(cloxaRes.volumeMl, isNotNull);
+        expect(cloxaRes.volumeMl!, closeTo(10.0, 1e-6));
+
+        // Oseltamivir pediatric PO: 2.5 mg/kg * 20 kg = 50 mg q12h (capped at 75 mg)
+        final oselta = CoreFormularyV11Candidates.findById('oseltamivir')!;
+        final oseltaPedPo = oselta.regimens[1];
+        final oseltaPedRes = PharmacistCalculator.calculateDose(
+          patient: child20kg,
+          drug: oselta,
+          regimen: oseltaPedPo,
+        );
+        expect(oseltaPedRes.success, isTrue);
+        expect(oseltaPedRes.calculatedDose, equals(50.0));
+
+        // Oseltamivir adult PO with moderate renal impairment (CrCl 45 mL/min -> 30 mg q12h)
+        const adultRenal = Patient(
+          id: 'v11-adult-renal',
+          weightKg: 65.0,
+          heightCm: 168.0,
+          ageYears: 68,
+          sex: Sex.female,
+          creatinineClearanceMlMin: 45.0,
+          isScrStable: true,
+        );
+        final oseltaAdultRes = PharmacistCalculator.calculateDose(
+          patient: adultRenal,
+          drug: oselta,
+          regimen: oselta.regimens.first,
+        );
+        expect(oseltaAdultRes.success, isTrue);
+        expect(oseltaAdultRes.calculatedDose, equals(30.0));
+      },
+    );
   });
 }

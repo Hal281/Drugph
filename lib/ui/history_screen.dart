@@ -7,9 +7,11 @@ import '../core/audit/calculation_log.dart';
 import '../core/audit/pdf_report_generator.dart';
 import '../core/domain/hospital_profile_service.dart';
 import '../core/domain/verification_ledger_service.dart';
+import '../core/models/hospital_profile.dart';
 import '../data/drug_database.dart';
 import '../data/history_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/hospital_profile_config_dialog.dart';
 
 class HistoryScreen extends StatefulWidget {
   final bool isThai;
@@ -209,6 +211,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 icon: const Icon(Icons.assignment_late_outlined, size: 16),
                 label: Text(
                   isThai ? 'Incident PDF' : 'Incident PDF',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const Key('history_configure_hospital_button'),
+                onPressed: () async {
+                  await showDialog<HospitalProfile>(
+                    context: context,
+                    builder: (_) =>
+                        HospitalProfileConfigDialog(isThai: isThai),
+                  );
+                  if (mounted) {
+                    setState(() {});
+                  }
+                },
+                icon: const Icon(Icons.tune_rounded, size: 16),
+                label: Text(
+                  isThai ? 'ตั้งค่า รพ.' : 'Configure Hospital',
                   style: const TextStyle(fontSize: 12),
                 ),
               ),

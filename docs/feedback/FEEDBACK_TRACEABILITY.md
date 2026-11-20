@@ -1,6 +1,6 @@
 # FEEDBACK_TRACEABILITY.md — ตารางติดตามผลการแก้ไข Feedback เภสัชกร (`FB-01` ถึง `FB-23`)
 
-> **สถานะล่าสุด:** ครบ **Phases 1–6 (`WP-00` ถึง `WP-15`)** | Suite รวม **1,252 tests** (Phases 1–3 `9d6b11a`: `1,226` tests + Phase 4 `bf6553f`: `7` tests + Phase 5 `aac10a2`: `9` tests + Phase 6 `07de6a3` & Governance Hardening: `10` tests)  
+> **สถานะล่าสุด:** ครบ **Phases 1–6 (`WP-00` ถึง `WP-15`) + Governance & V1.1 Expansion Readiness** | Suite รวม **1,254 tests** (Phases 1–3 `9d6b11a`: `1,226` tests + Phase 4 `bf6553f`: `7` tests + Phase 5 `aac10a2`: `9` tests + Phase 6 `07de6a3` & Governance/V1.1 Hardening: `12` tests)  
 > **แหล่งที่มาของ Feedback:** [`PHARMACIST_FEEDBACK.md`](file:///c:/Users/turbo/drugforPh/docs/feedback/PHARMACIST_FEEDBACK.md)
 
 ---

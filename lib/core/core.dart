@@ -17,6 +17,7 @@ export 'validators/pii_sanitizer.dart';
 export 'validators/schema_validator.dart';
 export 'validators/safety_check_engine.dart';
 export 'domain/drug_tier_registry.dart';
+export 'domain/core_formulary_v1_1_candidates.dart';
 export 'domain/high_alert_registry.dart';
 export 'domain/hospital_profile_service.dart';
 export 'domain/pending_pharmacist_registry.dart';

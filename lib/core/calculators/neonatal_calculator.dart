@@ -307,6 +307,11 @@ class NeonatalBandValidator {
     return errors;
   }
 
+  /// Validates a collection of neonatal regimens across the full PNA/GA/weight grid.
+  static List<String> validateAll(Iterable<NeonatalRegimen> regimens) => [
+        for (final r in regimens) ...validateRegimen(r),
+      ];
+
   /// Weight sweep 0.40–6.00 kg in exact 0.01 kg steps (integer hundredths →
   /// correctly rounded doubles identical to decimal literals like `1.2`).
   static List<double> weightSweepValues() {
