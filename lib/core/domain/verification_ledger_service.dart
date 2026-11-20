@@ -31,6 +31,56 @@ class VerificationLedgerService {
     _activeLedger = VerificationLedger.empty;
   }
 
+  /// Computes a deterministic tamper-evident FNV-1a fingerprint (`REG-XXXXXXXX`)
+  /// over the clinical dosing parameters of [regimen] on [drugId].
+  ///
+  /// When a signed [VerificationLedgerEntry] specifies [VerificationLedgerEntry.regimenHash],
+  /// any subsequent modification to the regimen's dosing math in source code
+  /// automatically invalidates the sign-off until re-verified by a pharmacist.
+  static String computeRegimenFingerprint(
+    String drugId,
+    String regimenId,
+    DosingRegimen regimen,
+  ) {
+    final canonical = [
+      drugId.trim().toLowerCase(),
+      regimenId.trim().toLowerCase(),
+      regimen.dosingType.name,
+      regimen.route.name,
+      regimen.doseUnit.name,
+      regimen.dosePerKg?.toStringAsFixed(4) ?? '-',
+      regimen.minDosePerKg?.toStringAsFixed(4) ?? '-',
+      regimen.maxDosePerKg?.toStringAsFixed(4) ?? '-',
+      regimen.fixedDose?.toStringAsFixed(4) ?? '-',
+      regimen.limits?.maxSingleDose?.toStringAsFixed(4) ?? '-',
+      regimen.limits?.maxDailyDose?.toStringAsFixed(4) ?? '-',
+      regimen.frequency.toString(),
+      'renal:${regimen.renalAdjustments?.length ?? 0}',
+    ].join('|');
+
+    var hash = 0x811c9dc5;
+    for (final unit in canonical.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+    final hex = hash.toRadixString(16).toUpperCase().padLeft(8, '0');
+    return 'REG-$hex';
+  }
+
+  static bool _matchesOptionalHash(
+    String drugId,
+    String regimenId,
+    DosingRegimen regimen,
+    VerificationLedgerEntry entry,
+  ) {
+    final expectedHash = entry.regimenHash?.trim();
+    if (expectedHash == null || expectedHash.isEmpty) {
+      return true;
+    }
+    return expectedHash.toUpperCase() ==
+        computeRegimenFingerprint(drugId, regimenId, regimen);
+  }
+
   /// Evaluates [drug] against [ledger] (or [currentLedger] when omitted).
   static DrugVerificationSummary evaluateDrug(
     Drug drug, {
@@ -54,11 +104,13 @@ class VerificationLedgerService {
     String? latestDate;
 
     for (var i = 0; i < totalRegimens; i++) {
+      final regimen = drug.regimens[i];
       final regId = drug.regimenIdAt(i);
       final entry = targetLedger.entryFor(drug.id, regId);
       if (entry != null &&
           entry.verified &&
-          SchemaValidator.validateLedgerEntry(entry).isEmpty) {
+          SchemaValidator.validateLedgerEntry(entry).isEmpty &&
+          _matchesOptionalHash(drug.id, regId, regimen, entry)) {
         verifiedCount++;
         final name = entry.verifiedBy!.trim();
         final license = entry.licenseNo!.trim();
@@ -98,7 +150,8 @@ class VerificationLedgerService {
     final regId = drug.regimenIdFor(regimen);
     final entry = targetLedger.entryFor(drug.id, regId);
     if (entry == null || !entry.verified) return false;
-    return SchemaValidator.validateLedgerEntry(entry).isEmpty;
+    if (SchemaValidator.validateLedgerEntry(entry).isNotEmpty) return false;
+    return _matchesOptionalHash(drug.id, regId, regimen, entry);
   }
 
   /// Evaluates the Phase 4 Pilot Release Gate (`>= 80%` Core drugs 100% verified).

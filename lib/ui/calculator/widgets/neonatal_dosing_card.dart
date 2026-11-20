@@ -27,6 +27,7 @@ class NeonatalDosingCard extends StatefulWidget {
 }
 
 class _NeonatalDosingCardState extends State<NeonatalDosingCard> {
+  late String _activeDrugId;
   int _selectedRegimenIndex = 0;
   late TextEditingController _pnaCtrl;
   late TextEditingController _gaCtrl;
@@ -36,6 +37,7 @@ class _NeonatalDosingCardState extends State<NeonatalDosingCard> {
   @override
   void initState() {
     super.initState();
+    _activeDrugId = widget.drug.id;
     _pnaCtrl = TextEditingController(
       text: (widget.patient.postnatalAgeDays ?? 0).toString(),
     );
@@ -52,6 +54,7 @@ class _NeonatalDosingCardState extends State<NeonatalDosingCard> {
   void didUpdateWidget(covariant NeonatalDosingCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.drug.id != widget.drug.id) {
+      _activeDrugId = widget.drug.id;
       _selectedRegimenIndex = 0;
     }
     if (oldWidget.patient != widget.patient) {
@@ -81,7 +84,10 @@ class _NeonatalDosingCardState extends State<NeonatalDosingCard> {
 
   @override
   Widget build(BuildContext context) {
-    final regimens = NeonatalFormulary.regimensForDrug(widget.drug.id);
+    if (NeonatalFormulary.regimensForDrug(widget.drug.id).isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final regimens = NeonatalFormulary.regimensForDrug(_activeDrugId);
     if (regimens.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -125,8 +131,10 @@ class _NeonatalDosingCardState extends State<NeonatalDosingCard> {
           _buildVerificationBanner(verification, t),
           const SizedBox(height: 8),
           _buildRenalGuardNotice(t),
+          const SizedBox(height: 10),
+          _buildFormularyDrugSelector(t),
           if (regimens.length > 1) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             _buildRegimenChips(regimens, safeIndex, t),
           ],
           const SizedBox(height: 12),
@@ -146,6 +154,45 @@ class _NeonatalDosingCardState extends State<NeonatalDosingCard> {
             _buildMatchedResult(outcome, t),
         ],
       ),
+    );
+  }
+
+  Widget _buildFormularyDrugSelector(bool t) {
+    final drugIds = NeonatalFormulary.drugIds;
+    return Wrap(
+      key: const Key('neonatal_formulary_drug_selector'),
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final id in drugIds)
+          Builder(
+            builder: (context) {
+              final firstReg = NeonatalFormulary.regimensForDrug(id).first;
+              final selected = id == _activeDrugId;
+              return ChoiceChip(
+                key: Key('neonatal_drug_chip_$id'),
+                label: Text(
+                  firstReg.drugNameEn,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+                selected: selected,
+                selectedColor: AppTheme.primaryTealSoft,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) {
+                  if (_activeDrugId != id) {
+                    setState(() {
+                      _activeDrugId = id;
+                      _selectedRegimenIndex = 0;
+                    });
+                  }
+                },
+              );
+            },
+          ),
+      ],
     );
   }
 

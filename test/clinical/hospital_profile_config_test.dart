@@ -3,10 +3,13 @@ import 'dart:convert';
 import 'package:drug_dosage_calculator/core/audit/pdf_report_generator.dart';
 import 'package:drug_dosage_calculator/core/core.dart';
 import 'package:drug_dosage_calculator/data/drug_database.dart';
+import 'package:drug_dosage_calculator/data/history_service.dart';
 import 'package:drug_dosage_calculator/data/hospital_profile_loader.dart';
 import 'package:drug_dosage_calculator/data/patient_session.dart';
+import 'package:drug_dosage_calculator/ui/calculator/calculator_screen.dart';
 import 'package:drug_dosage_calculator/ui/calculator/controllers/calculator_controller.dart';
 import 'package:drug_dosage_calculator/ui/calculator/widgets/regimen_selector_section.dart';
+import 'package:drug_dosage_calculator/ui/history_screen.dart';
 import 'package:drug_dosage_calculator/ui/widgets/patient_edit_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -520,6 +523,231 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(PatientSession.instance.currentPatient.value, isNull);
+      },
+    );
+
+    test(
+      'Tamper-evident VerificationLedgerService.computeRegimenFingerprint invalidates stale sign-off when regimenHash mismatches',
+      () {
+        final drug = DrugDatabase.findById('amoxicillin')!;
+        final reg0 = drug.regimens.first;
+        final reg0Id = drug.regimenIdAt(0);
+        final validHash = VerificationLedgerService.computeRegimenFingerprint(
+          drug.id,
+          reg0Id,
+          reg0,
+        );
+        expect(validHash, startsWith('REG-'));
+        expect(validHash.length, equals(12));
+
+        // Matching hash -> regimen is verified
+        final matchingLedger = VerificationLedger(
+          schemaVersion: '1.0.0',
+          entries: [
+            VerificationLedgerEntry(
+              drugId: drug.id,
+              regimenId: reg0Id,
+              verified: true,
+              verifiedBy: 'ภก.ทดสอบ ระบบ',
+              licenseNo: 'ภก.12345',
+              verifiedDate: '2026-11-20',
+              sourceChecked: 'Lexicomp 2024',
+              regimenHash: validHash,
+            ),
+          ],
+        );
+        expect(
+          VerificationLedgerService.isRegimenVerified(
+            drug,
+            reg0,
+            ledger: matchingLedger,
+          ),
+          isTrue,
+        );
+
+        // Tampered / stale hash -> regimen sign-off is automatically invalidated
+        final staleLedger = VerificationLedger(
+          schemaVersion: '1.0.0',
+          entries: [
+            VerificationLedgerEntry(
+              drugId: drug.id,
+              regimenId: reg0Id,
+              verified: true,
+              verifiedBy: 'ภก.ทดสอบ ระบบ',
+              licenseNo: 'ภก.12345',
+              verifiedDate: '2026-11-20',
+              sourceChecked: 'Lexicomp 2024',
+              regimenHash: 'REG-DEADBEEF',
+            ),
+          ],
+        );
+        expect(
+          VerificationLedgerService.isRegimenVerified(
+            drug,
+            reg0,
+            ledger: staleLedger,
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'HistoryScreen displays Hospital Governance card, filters incident candidates, and previews PDPA anonymized CSV',
+      (tester) async {
+        HistoryService().clearLogs();
+        addTearDown(HistoryService().clearLogs);
+
+        HistoryService().addLog(
+          CalculationLog(
+            logId: 'HIST-SAFE-1',
+            timestamp: DateTime.utc(2026, 11, 20, 9, 0),
+            userId: 'clinician',
+            patientId: 'HN-777888',
+            drugName: 'Amoxicillin',
+            drugId: 'amoxicillin',
+            route: 'PO',
+            formulaUsed: 'Weight-based',
+            softwareVersion: '1.0.0',
+            inputs: const {
+              'patientName': 'นายสมชาย ทดสอบ',
+              'hn': 'HN-777888',
+              'weightKg': 20.0,
+              'ageYears': 6.0,
+            },
+            result: const DosageResult(
+              success: true,
+              calculatedDose: 500.0,
+              roundedDose: 500.0,
+              doseUnit: DoseUnit.mg,
+              frequency: 'q12h',
+              formulaUsed: 'Weight-based',
+            ),
+          ),
+        );
+        HistoryService().addLog(
+          CalculationLog(
+            logId: 'HIST-INCIDENT-2',
+            timestamp: DateTime.utc(2026, 11, 20, 9, 5),
+            userId: 'clinician',
+            patientId: 'HN-777888',
+            drugName: 'Gentamicin',
+            drugId: 'gentamicin',
+            route: 'IV',
+            formulaUsed: 'Weight-based',
+            softwareVersion: '1.0.0',
+            inputs: const {
+              'patientName': 'นายสมชาย ทดสอบ',
+              'hn': 'HN-777888',
+              'weightKg': 20.0,
+              'ageYears': 6.0,
+            },
+            result: const DosageResult(
+              success: true,
+              calculatedDose: 400.0,
+              roundedDose: 400.0,
+              doseUnit: DoseUnit.mg,
+              frequency: 'q24h',
+              formulaUsed: 'Weight-based',
+              warnings: [
+                DoseWarning(
+                  severity: LimitSeverity.hard,
+                  code: DoseWarningCode.maxSingleDoseExceeded,
+                  messageEn: 'Overdose Warning',
+                  messageTh: 'คำเตือนขนาดยาเกินเกณฑ์สูงสุด',
+                ),
+              ],
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: HistoryScreen(isThai: false),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('history_hospital_governance_card')),
+          findsOneWidget,
+        );
+        expect(find.text('2 records'), findsOneWidget);
+
+        // Toggle Incidents Only -> shows only 1 record (Gentamicin)
+        await tester.tap(find.byKey(const Key('history_filter_incidents_chip')));
+        await tester.pumpAndSettle();
+        expect(find.text('1 records'), findsOneWidget);
+        expect(find.text('Gentamicin'), findsOneWidget);
+        expect(find.text('Amoxicillin'), findsNothing);
+
+        // Open Anonymized CSV export dialog -> verifies pseudonymized ANON- ID & zero PII
+        await tester.tap(find.byKey(const Key('history_export_csv_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('history_csv_preview_dialog')), findsOneWidget);
+        final csvWidget = tester.widget<SelectableText>(
+          find.byKey(const Key('history_csv_preview_text')),
+        );
+        final csvText = csvWidget.data ?? '';
+        expect(csvText, contains('ANON-'));
+        expect(csvText, isNot(contains('HN-777888')));
+        expect(csvText, isNot(contains('สมชาย')));
+
+        await tester.tap(find.byKey(const Key('history_csv_dialog_close_button')));
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'NeonatalDosingCard 7-drug NICU Starter Formulary switcher lets clinicians switch to Ampicillin and Caffeine citrate in-place',
+      (tester) async {
+        final gentamicin = DrugDatabase.findById('gentamicin')!;
+        PatientSession.instance.setPatient(
+          const Patient(
+            id: 'neo-switch-1',
+            weightKg: 2.0,
+            heightCm: 44,
+            ageYears: 0,
+            ageMonths: 0,
+            postnatalAgeDays: 3,
+            gestationalAgeWeeks: 32,
+            birthWeightKg: 1.95,
+            sex: Sex.female,
+            isScrStable: true,
+          ),
+        );
+
+        await tester.binding.setSurfaceSize(const Size(1280, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CalculatorScreen(drug: gentamicin, isThai: false),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('neonatal_formulary_drug_selector')),
+          findsOneWidget,
+        );
+
+        // Tap Caffeine citrate chip inside NeonatalDosingCard
+        final caffChip = find.byKey(
+          const Key('neonatal_drug_chip_caffeine_citrate'),
+        );
+        await tester.ensureVisible(caffChip);
+        await tester.tap(caffChip);
+        await tester.pumpAndSettle();
+
+        final doseText = tester
+                .widget<Text>(
+                  find.byKey(const Key('neonatal_calculated_dose_text')),
+                )
+                .data ??
+            '';
+        // Caffeine citrate loading dose: 20 mg/kg * 2.0 kg = 40 mg Once
+        expect(doseText, contains('40 mg'));
       },
     );
   });

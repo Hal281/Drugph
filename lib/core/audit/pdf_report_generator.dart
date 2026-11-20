@@ -193,8 +193,14 @@ class PdfReportGenerator {
   static Future<pw.Document> buildPdfDocument(
     List<CalculationLog> logs, {
     pw.ThemeData? customTheme,
+    bool anonymized = false,
+    bool incidentsOnly = false,
   }) async {
-    final model = buildReportModel(logs);
+    final model = buildReportModel(
+      logs,
+      anonymized: anonymized,
+      incidentsOnly: incidentsOnly,
+    );
     return buildPdfDocumentFromModel(model, customTheme: customTheme);
   }
 
@@ -434,11 +440,22 @@ class PdfReportGenerator {
   }
 
   /// Generates and previews a PDF report of calculation logs with Thai font support.
-  static Future<void> generateAndPrint(List<CalculationLog> logs) async {
-    final pdf = await buildPdfDocument(logs);
+  static Future<void> generateAndPrint(
+    List<CalculationLog> logs, {
+    bool anonymized = false,
+    bool incidentsOnly = false,
+  }) async {
+    final pdf = await buildPdfDocument(
+      logs,
+      anonymized: anonymized,
+      incidentsOnly: incidentsOnly,
+    );
+    final prefix = incidentsOnly
+        ? 'Clinical_Incident_Review'
+        : 'Clinical_Dose_Report';
     await Printing.layoutPdf(
       onLayout: (PdfPageFormat format) async => pdf.save(),
-      name: 'Clinical_Dose_Report_${DateTime.now().millisecondsSinceEpoch}.pdf',
+      name: '${prefix}_${DateTime.now().millisecondsSinceEpoch}.pdf',
     );
   }
 }

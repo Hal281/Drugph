@@ -22,6 +22,7 @@ class VerificationLedgerEntry {
   final String? verifiedDate;
   final String sourceChecked;
   final String? notes;
+  final String? regimenHash;
 
   const VerificationLedgerEntry({
     required this.drugId,
@@ -32,6 +33,7 @@ class VerificationLedgerEntry {
     this.verifiedDate,
     required this.sourceChecked,
     this.notes,
+    this.regimenHash,
   });
 
   factory VerificationLedgerEntry.fromJson(Map<String, dynamic> json) {
@@ -44,6 +46,7 @@ class VerificationLedgerEntry {
       verifiedDate: json['verified_date'] as String?,
       sourceChecked: (json['source_checked'] as String?) ?? '',
       notes: json['notes'] as String?,
+      regimenHash: json['regimen_hash'] as String?,
     );
   }
 
@@ -56,6 +59,7 @@ class VerificationLedgerEntry {
         'verified_date': verifiedDate,
         'source_checked': sourceChecked,
         if (notes != null) 'notes': notes,
+        if (regimenHash != null) 'regimen_hash': regimenHash,
       };
 }
 
