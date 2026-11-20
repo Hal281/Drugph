@@ -3,6 +3,7 @@ import '../data/drug_database.dart';
 import '../data/drug_search_engine.dart';
 import '../core/domain/drug_tier_registry.dart';
 import '../core/domain/high_alert_registry.dart';
+import '../core/domain/hospital_profile_service.dart';
 import '../core/domain/verification_ledger_service.dart';
 import '../core/models/models.dart';
 import 'calculator_screen.dart';
@@ -725,7 +726,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           isDesktop && _selectedDrugForDesktop?.id == drug.id;
                       final drugClassLabel = _getDrugClassLabel(drug);
                       final isHighAlert =
-                          HighAlertRegistry.isDrugHighAlertInCatalog(drug);
+                          HospitalProfileService.isDrugHighAlertInCatalog(drug);
                       final isNtiTdm = !isHighAlert &&
                           HighAlertRegistry.isNarrowTherapeuticIndex(drug);
 

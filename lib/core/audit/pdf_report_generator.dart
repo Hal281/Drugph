@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
+import '../validators/pii_sanitizer.dart';
 import 'calculation_log.dart';
 
 /// Structured warning entry in the PDF report model (E7).
@@ -101,20 +102,36 @@ class PdfReportGenerator {
   static PdfReportModel buildReportModel(
     List<CalculationLog> logs, {
     DateTime? now,
+    bool anonymized = false,
+    bool incidentsOnly = false,
   }) {
     final generatedAt = (now ?? DateTime.now()).toUtc();
-    final items = logs.map((log) {
+    final effectiveLogs =
+        incidentsOnly ? CalculationLog.filterIncidents(logs) : logs;
+    final items = effectiveLogs.map((log) {
       final res = log.result;
-      final inputs = log.calculationInputs ?? CalculationInputs.fromMap(log.inputs);
+      final rawMap = log.inputs.isNotEmpty
+          ? log.inputs
+          : (log.calculationInputs?.toMap() ?? const <String, dynamic>{});
+      final inputs = anonymized
+          ? CalculationInputs.fromMap(PiiSanitizer.sanitizeMap(rawMap))
+          : (log.calculationInputs ?? CalculationInputs.fromMap(log.inputs));
       final crcl = res.crclMlMin ?? inputs.creatinineClearanceMlMin;
       final dosingWeight = (res.calculationInputs['dosingWeightUsedKg'] as num?)?.toDouble() ??
           inputs.weightKg;
       final verificationStatus = res.verificationStatus;
+      final effectivePatientId = anonymized
+          ? PiiSanitizer.pseudonymizePatientId(log.patientId)
+          : log.patientId;
+      final effectiveJustification = (anonymized && log.overrideJustification != null)
+          ? PiiSanitizer.sanitizePromptText(log.overrideJustification!)
+              .sanitizedText
+          : log.overrideJustification;
 
       return PdfReportItem(
         logId: log.logId,
         userId: log.userId,
-        patientId: log.patientId,
+        patientId: effectivePatientId,
         drugName: log.drugName,
         indication: log.indication,
         route: log.route,
@@ -136,7 +153,7 @@ class PdfReportGenerator {
         formulaUsed: log.formulaUsed,
         patientInputs: inputs,
         warningOverridden: log.warningOverridden,
-        overrideJustification: log.overrideJustification,
+        overrideJustification: effectiveJustification,
         warnings: res.warnings
             .map((w) => PdfReportWarning(
                   severity: w.severity.labelEn,
@@ -148,13 +165,29 @@ class PdfReportGenerator {
     }).toList();
 
     return PdfReportModel(
-      title: 'Clinical Dose Calculation Audit Report',
+      title: incidentsOnly
+          ? 'Medication Safety Incident Review Report'
+          : 'Clinical Dose Calculation Audit Report',
       subtitle: 'Educational SaMD Prototype — Designed for Traceability & Audit Logging',
       disclaimer: 'Educational SaMD Prototype — Not for Real Patient Use',
       generatedAt: generatedAt,
       items: items,
     );
   }
+
+  /// Builds a PDPA-anonymized incident review report containing only blocked,
+  /// failed, hard-warning, or overridden calculation logs (WP-15).
+  static PdfReportModel buildIncidentReviewModel(
+    List<CalculationLog> logs, {
+    DateTime? now,
+    bool anonymized = true,
+  }) =>
+      buildReportModel(
+        logs,
+        now: now,
+        anonymized: anonymized,
+        incidentsOnly: true,
+      );
 
   /// Builds the [pw.Document] representing the calculation audit report.
   static Future<pw.Document> buildPdfDocument(

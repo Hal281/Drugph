@@ -34,6 +34,7 @@ class _PatientEditDialogState extends State<PatientEditDialog> {
   late TextEditingController _allergiesCtrl;
   late Sex _sex;
   bool _isScrStable = true;
+  bool _includeOptionalIdentifiers = false;
 
   void _onAgeInputChanged() {
     if (mounted) setState(() {});
@@ -54,6 +55,9 @@ class _PatientEditDialogState extends State<PatientEditDialog> {
     final p = widget.initialPatient;
     _nameCtrl = TextEditingController(text: p?.patientName ?? '');
     _hnCtrl = TextEditingController(text: p?.hospitalNumber ?? '');
+    _includeOptionalIdentifiers =
+        (p?.patientName?.trim().isNotEmpty ?? false) ||
+            (p?.hospitalNumber?.trim().isNotEmpty ?? false);
     _weightCtrl = TextEditingController(text: p?.weightKg.toString() ?? '');
     _heightCtrl = TextEditingController(text: p?.heightCm.toString() ?? '');
     _ageCtrl = TextEditingController(text: p?.ageYears.toString() ?? '');
@@ -141,8 +145,13 @@ class _PatientEditDialogState extends State<PatientEditDialog> {
     final newPatient = Patient(
       id: widget.initialPatient?.id ??
           DateTime.now().millisecondsSinceEpoch.toString(),
-      patientName: _nameCtrl.text.isNotEmpty ? _nameCtrl.text : null,
-      hospitalNumber: _hnCtrl.text.isNotEmpty ? _hnCtrl.text : null,
+      patientName: _includeOptionalIdentifiers && _nameCtrl.text.trim().isNotEmpty
+          ? _nameCtrl.text.trim()
+          : null,
+      hospitalNumber:
+          _includeOptionalIdentifiers && _hnCtrl.text.trim().isNotEmpty
+              ? _hnCtrl.text.trim()
+              : null,
       weightKg: wt,
       heightCm: ht,
       ageYears: age,
@@ -280,21 +289,79 @@ class _PatientEditDialogState extends State<PatientEditDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 4),
-              TextField(
-                controller: _nameCtrl,
-                decoration: InputDecoration(
-                  labelText:
-                      widget.isThai ? 'ชื่อผู้ป่วย (ถ้ามี)' : 'Name (Optional)',
+              Container(
+                key: const Key('patient_dialog_zero_pii_notice'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFF86EFAC)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.privacy_tip_outlined,
+                      size: 16,
+                      color: Color(0xFF15803D),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        widget.isThai
+                            ? 'PDPA Zero-PII: ข้อมูลเก็บเฉพาะในเครื่องระหว่างใช้งาน ไม่มีการส่งชื่อหรือ HN ออกนอกอุปกรณ์'
+                            : 'PDPA Zero-PII: Local session only — Name/HN stay off by default and are never sent remotely.',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF15803D),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _hnCtrl,
-                decoration: InputDecoration(
-                  labelText: widget.isThai ? 'HN (ถ้ามี)' : 'HN (Optional)',
+              const SizedBox(height: 6),
+              SwitchListTile(
+                key: const Key('patient_dialog_toggle_identifiers'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  widget.isThai
+                      ? 'ระบุชื่อ / HN เพิ่มเติม (ไม่บังคับ)'
+                      : 'Include optional Name / HN',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
+                value: _includeOptionalIdentifiers,
+                onChanged: (val) {
+                  setState(() => _includeOptionalIdentifiers = val);
+                },
               ),
+              if (_includeOptionalIdentifiers) ...[
+                const SizedBox(height: 6),
+                TextField(
+                  key: const Key('patient_dialog_name_field'),
+                  controller: _nameCtrl,
+                  decoration: InputDecoration(
+                    labelText: widget.isThai
+                        ? 'ชื่อผู้ป่วย (ถ้ามี)'
+                        : 'Name (Optional)',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('patient_dialog_hn_field'),
+                  controller: _hnCtrl,
+                  decoration: InputDecoration(
+                    labelText: widget.isThai ? 'HN (ถ้ามี)' : 'HN (Optional)',
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               DropdownButtonFormField<Sex>(
                 initialValue: _sex,
@@ -406,14 +473,16 @@ class _PatientEditDialogState extends State<PatientEditDialog> {
         ),
       ),
       actions: [
-        if (widget.initialPatient != null)
+        if (widget.initialPatient != null ||
+            PatientSession.instance.currentPatient.value != null)
           TextButton(
+            key: const Key('patient_dialog_clear_session_button'),
             onPressed: () {
               PatientSession.instance.clearPatient();
               Navigator.pop(context);
             },
             child: Text(
-              widget.isThai ? 'ล้างข้อมูล' : 'Clear',
+              widget.isThai ? 'ล้างข้อมูลผู้ป่วย' : 'Clear Patient Session',
               style: const TextStyle(color: Colors.red),
             ),
           ),

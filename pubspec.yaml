@@ -16,7 +16,6 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  flutter_markdown: ^0.7.7+1
   google_generative_ai: ^0.4.7
   http: ^1.6.0
   intl: ^0.20.3
@@ -37,6 +36,7 @@ flutter:
     - assets/fonts/
     - assets/data/
     - assets/data/high_alert_lists/
+    - assets/data/hospitals/
     - assets/evidence/
 
   fonts:

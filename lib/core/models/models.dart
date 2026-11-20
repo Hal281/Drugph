@@ -26,3 +26,4 @@ export 'drug_ontology.dart';
 export 'therapeutic_duplication.dart';
 export 'verification_ledger.dart';
 export 'neonatal_dose_band.dart';
+export 'hospital_profile.dart';

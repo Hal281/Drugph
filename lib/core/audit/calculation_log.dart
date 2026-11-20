@@ -7,9 +7,12 @@
 // DISCLAIMER: Educational prototype — not for clinical use.
 // ============================================================
 
+import 'dart:convert';
+
 import '../models/dosage_result.dart';
 import '../models/dose_limit.dart';
 import '../models/unit.dart';
+import '../validators/pii_sanitizer.dart';
 
 /// A typed snapshot of patient and calculation inputs.
 class CalculationInputs {
@@ -257,6 +260,147 @@ class CalculationLog {
       warningOverridden: json['warningOverridden'] as bool? ?? false,
       overrideJustification: json['overrideJustification']?.toString(),
     );
+  }
+
+  /// Whether this calculation represents a safety incident or near-miss
+  /// candidate (failed/blocked order, hard warning, or clinician override).
+  bool get isIncidentCandidate =>
+      !result.success ||
+      result.isBlocked ||
+      result.hasHardWarning ||
+      warningOverridden;
+
+  /// Filters [logs] down to incident/near-miss candidates only.
+  static List<CalculationLog> filterIncidents(List<CalculationLog> logs) =>
+      logs.where((l) => l.isIncidentCandidate).toList(growable: false);
+
+  /// Serializes this log entry to an anonymized JSON Map (PDPA zero-PII export).
+  Map<String, dynamic> toAnonymizedJson() {
+    return {
+      'anonymized': true,
+      'logId': logId,
+      'timestamp': timestamp.toIso8601String(),
+      'userId': userId,
+      'patientId': PiiSanitizer.pseudonymizePatientId(patientId),
+      'drugName': drugName,
+      'drugId': drugId,
+      'route': route,
+      'indication': indication,
+      'inputs': PiiSanitizer.sanitizeMap(inputs),
+      'formulaUsed': formulaUsed,
+      'calculatedDose': result.calculatedDose,
+      'roundedDose': result.roundedDose,
+      'doseUnit': result.doseUnit?.symbol,
+      'frequency': result.frequency,
+      'dailyDose': result.dailyDose,
+      'volumeMl': result.volumeMl,
+      'infusionRateMlPerHr': result.infusionRateMlPerHr,
+      'warningCount': result.warnings.length,
+      'hasHardLimitViolation': result.hasHardLimitViolation,
+      'warnings': result.warnings
+          .map((w) => {
+                'severity': w.severity.name,
+                'messageEn': w.messageEn,
+                'messageTh': w.messageTh,
+                'code': w.code.name,
+              })
+          .toList(),
+      'success': result.success,
+      'errorMessage': result.errorMessage,
+      'errorMessageTh': result.errorMessageTh,
+      'softwareVersion': softwareVersion,
+      'warningOverridden': warningOverridden,
+      'overrideJustification': overrideJustification == null
+          ? null
+          : PiiSanitizer.sanitizePromptText(overrideJustification!)
+              .sanitizedText,
+      'isIncident': isIncidentCandidate,
+    };
+  }
+
+  /// Exports [logs] as an anonymized JSON array payload with incident counts.
+  static String exportAnonymizedJsonList(
+    List<CalculationLog> logs, {
+    DateTime? exportedAt,
+    String? hospitalId,
+  }) {
+    final payload = {
+      'schema_version': '1.0.0',
+      'anonymized': true,
+      'exported_at_utc': (exportedAt ?? DateTime.now()).toUtc().toIso8601String(),
+      if (hospitalId != null && hospitalId.trim().isNotEmpty)
+        'hospital_id': hospitalId.trim(),
+      'total_records': logs.length,
+      'incident_count': filterIncidents(logs).length,
+      'records': logs.map((l) => l.toAnonymizedJson()).toList(),
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  /// Exports [logs] as RFC-4180 anonymized CSV suitable for hospital PTC review.
+  static String exportAnonymizedCsv(List<CalculationLog> logs) {
+    const header = [
+      'log_id',
+      'timestamp_utc',
+      'anonymized_patient_id',
+      'user_id',
+      'drug_id',
+      'drug_name',
+      'route',
+      'indication',
+      'status',
+      'calculated_dose',
+      'rounded_dose',
+      'dose_unit',
+      'frequency',
+      'warning_overridden',
+      'override_justification',
+      'is_incident',
+      'software_version',
+    ];
+    final rows = <String>[header.join(',')];
+    for (final log in logs) {
+      final status = log.result.isBlocked
+          ? 'BLOCKED'
+          : (log.result.success
+              ? (log.result.hasHardWarning ? 'WARNING' : 'OK')
+              : 'ERROR');
+      final safeJustification = log.overrideJustification == null
+          ? ''
+          : PiiSanitizer.sanitizePromptText(log.overrideJustification!)
+              .sanitizedText;
+      rows.add([
+        _csvEscape(log.logId),
+        _csvEscape(log.timestamp.toIso8601String()),
+        _csvEscape(PiiSanitizer.pseudonymizePatientId(log.patientId)),
+        _csvEscape(log.userId),
+        _csvEscape(log.drugId),
+        _csvEscape(log.drugName),
+        _csvEscape(log.route),
+        _csvEscape(log.indication ?? ''),
+        _csvEscape(status),
+        _csvEscape(log.result.calculatedDose?.toString() ?? ''),
+        _csvEscape(log.result.roundedDose?.toString() ?? ''),
+        _csvEscape(log.result.doseUnit?.symbol ?? ''),
+        _csvEscape(log.result.frequency ?? ''),
+        _csvEscape(log.warningOverridden),
+        _csvEscape(safeJustification),
+        _csvEscape(log.isIncidentCandidate),
+        _csvEscape(log.softwareVersion),
+      ].join(','));
+    }
+    return rows.join('\n');
+  }
+
+  static String _csvEscape(Object? value) {
+    final s = (value ?? '').toString();
+    if (s.contains(',') ||
+        s.contains('"') ||
+        s.contains('\n') ||
+        s.contains('\r')) {
+      return '"${s.replaceAll('"', '""')}"';
+    }
+    return s;
   }
 
   @override

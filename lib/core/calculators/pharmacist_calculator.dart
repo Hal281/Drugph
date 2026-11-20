@@ -8,7 +8,7 @@
 // ============================================================
 
 import '../domain/drug_tier_registry.dart';
-import '../domain/high_alert_registry.dart';
+import '../domain/hospital_profile_service.dart';
 import '../formatters/clinical_terms.dart';
 import '../models/models.dart';
 import '../validators/input_validator.dart';
@@ -1180,9 +1180,8 @@ class PharmacistCalculator {
         }
       }
 
-      final isHighAlertRegimen = HighAlertRegistry.entryFor(drug.id) != null
-          ? HighAlertRegistry.isHighAlert(drug.id, route: regimen.route)
-          : drug.isHighAlert;
+      final isHighAlertRegimen =
+          HospitalProfileService.isHighAlertRegimen(drug, regimen.route);
       if (isHighAlertRegimen) {
         warnings.insert(0, DoseChecker.highAlertWarning(drug.genericName));
       }
@@ -1220,8 +1219,8 @@ class PharmacistCalculator {
               liquidConcentration != null);
 
       if (isOralLiquid && finalDose > 0 && doseMg != null) {
-        activeLiquidConcentration =
-            liquidConcentration ?? regimen.defaultLiquidConcentration;
+        activeLiquidConcentration = liquidConcentration ??
+            HospitalProfileService.defaultLiquidConcentrationFor(drug, regimen);
         if (activeLiquidConcentration != null) {
           volumeMl = activeLiquidConcentration.doseToVolumeMl(doseMg);
           teaspoons = UnitConverter.mlToTeaspoons(volumeMl);
@@ -1240,7 +1239,8 @@ class PharmacistCalculator {
 
       if (isInjectable && finalDose > 0 && doseMg != null) {
         // Step A: Reconstitution & Syringe Draw Volume (R2)
-        final effectiveReconstConc = regimen.effectiveReconstitutionMgPerMl;
+        final effectiveReconstConc =
+            HospitalProfileService.resolveIvReconstitutionMgPerMl(drug, regimen);
         if (effectiveReconstConc != null && effectiveReconstConc > 0) {
           reconstitutionConcentrationMgPerMl = effectiveReconstConc;
           vialDrawVolumeMl = IvRateCalculator.vialDrawVolume(

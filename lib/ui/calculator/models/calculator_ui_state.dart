@@ -120,7 +120,12 @@ class CalculatorUiState {
     return CalculatorUiState(
       drug: drug,
       selectedRegimen: selectedRegimen,
-      selectedLiquidConcentration: selectedRegimen?.defaultLiquidConcentration,
+      selectedLiquidConcentration: selectedRegimen != null
+          ? HospitalProfileService.defaultLiquidConcentrationFor(
+              drug,
+              selectedRegimen,
+            )
+          : null,
       sex: Sex.male,
       isScrStable: true,
       renalReplacementMode: RenalReplacementMode.none,

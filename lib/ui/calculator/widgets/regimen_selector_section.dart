@@ -366,96 +366,118 @@ class RegimenSelectorSection extends StatelessWidget {
                       ],
                       if (reg.hasLiquidConcentrations) ...[
                         const SizedBox(height: 10),
-                        Container(
-                          key: const Key('regimen_liquid_concentration_box'),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryTealSoft,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: AppTheme.primaryTealBorder,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                        Builder(
+                          builder: (context) {
+                            final availableLiquids =
+                                HospitalProfileService.resolveLiquidConcentrations(
+                                      drug,
+                                      reg,
+                                    ) ??
+                                    reg.liquidConcentrations!;
+                            final defaultLiquid =
+                                HospitalProfileService.defaultLiquidConcentrationFor(
+                              drug,
+                              reg,
+                            );
+                            final effectiveLiquid =
+                                (selectedLiquidConcentration != null &&
+                                        availableLiquids.contains(
+                                          selectedLiquidConcentration,
+                                        ))
+                                    ? selectedLiquidConcentration!
+                                    : (defaultLiquid ?? availableLiquids.first);
+
+                            return Container(
+                              key: const Key('regimen_liquid_concentration_box'),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryTealSoft,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: AppTheme.primaryTealBorder,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Icon(
-                                    Icons.medication_liquid_outlined,
-                                    size: 18,
-                                    color: AppTheme.primaryTeal,
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.medication_liquid_outlined,
+                                        size: 18,
+                                        color: AppTheme.primaryTeal,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          t
+                                              ? 'ความเข้มข้นยาน้ำในคลัง / ท้องตลาด (Commercial Formulation)'
+                                              : 'Commercial Liquid Concentration',
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppTheme.primaryTealDark,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      t
-                                          ? 'ความเข้มข้นยาน้ำในคลัง / ท้องตลาด (Commercial Formulation)'
-                                          : 'Commercial Liquid Concentration',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppTheme.primaryTealDark,
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: AppTheme.borderStrong,
+                                      ),
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<
+                                          OralLiquidConcentration>(
+                                        isExpanded: true,
+                                        value: effectiveLiquid,
+                                        icon: const Icon(Icons.arrow_drop_down),
+                                        items: availableLiquids
+                                            .map(
+                                              (c) => DropdownMenuItem(
+                                                value: c,
+                                                child: Text(
+                                                  '${c.label}${c.brandOrForm != null ? " (${c.brandOrForm})" : ""}',
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppTheme.inkPrimary,
+                                                  ),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            )
+                                            .toList(),
+                                        onChanged: onLiquidConcentrationChanged,
                                       ),
                                     ),
                                   ),
+                                  if (effectiveLiquid.citation != null) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      t
+                                          ? 'อ้างอิง: ${effectiveLiquid.citation!}'
+                                          : 'Ref: ${effectiveLiquid.citation!}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontStyle: FontStyle.italic,
+                                        color: AppTheme.inkSecondary,
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
-                              const SizedBox(height: 8),
-                              Container(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 12),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: AppTheme.borderStrong,
-                                  ),
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: DropdownButton<OralLiquidConcentration>(
-                                    isExpanded: true,
-                                    value: selectedLiquidConcentration ??
-                                        reg.defaultLiquidConcentration,
-                                    icon: const Icon(Icons.arrow_drop_down),
-                                    items: reg.liquidConcentrations!
-                                        .map(
-                                          (c) => DropdownMenuItem(
-                                            value: c,
-                                            child: Text(
-                                              '${c.label}${c.brandOrForm != null ? " (${c.brandOrForm})" : ""}',
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppTheme.inkPrimary,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: onLiquidConcentrationChanged,
-                                  ),
-                                ),
-                              ),
-                              if ((selectedLiquidConcentration ??
-                                          reg.defaultLiquidConcentration)
-                                      ?.citation !=
-                                  null) ...[
-                                const SizedBox(height: 6),
-                                Text(
-                                  t
-                                      ? 'อ้างอิง: ${(selectedLiquidConcentration ?? reg.defaultLiquidConcentration)!.citation!}'
-                                      : 'Ref: ${(selectedLiquidConcentration ?? reg.defaultLiquidConcentration)!.citation!}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontStyle: FontStyle.italic,
-                                    color: AppTheme.inkSecondary,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                            );
+                          },
                         ),
                       ],
                     ],

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
+import '../core/validators/pii_sanitizer.dart';
 import '../data/drug_database.dart';
+import '../data/patient_session.dart';
 
 class AiConsultantScreen extends StatefulWidget {
   final bool isThai;
@@ -99,19 +101,41 @@ COMMUNICATION STYLE & MANDATORY DISCLAIMER:
 
   Future<void> _sendMessage() async {
     if (_msgCtrl.text.trim().isEmpty || _chat == null) return;
-    
-    final text = _msgCtrl.text.trim();
+
+    final rawText = _msgCtrl.text.trim();
     _msgCtrl.clear();
-    
+
+    final activePatient = PatientSession.instance.currentPatient.value;
+    final sanitized = PiiSanitizer.sanitizePromptText(
+      rawText,
+      activePatientName: activePatient?.patientName,
+      activeHospitalNumber: activePatient?.hospitalNumber,
+    );
+    final outboundText = sanitized.sanitizedText;
+
+    if (sanitized.hadPiiRedacted && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.isThai
+                ? 'ระบบตัดข้อมูลส่วนบุคคล (ชื่อ/HN/เลขบัตร/เบอร์โทร) อัตโนมัติก่อนส่งออกนอกเครื่อง (PDPA Zero-PII)'
+                : 'Patient identifiers (Name/HN/ID/Phone) were automatically redacted before sending (PDPA Zero-PII).',
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+
     setState(() {
-      _messages.add({'isBot': false, 'text': text});
+      _messages.add({'isBot': false, 'text': outboundText});
       _isLoading = true;
     });
-    
+
     _scrollToBottom();
-    
+
     try {
-      final response = await _chat!.sendMessage(Content.text(text));
+      final response = await _chat!.sendMessage(Content.text(outboundText));
+      if (!mounted) return;
       setState(() {
         _messages.add({'isBot': true, 'text': response.text ?? 'Error...'});
         _isLoading = false;
@@ -119,8 +143,9 @@ COMMUNICATION STYLE & MANDATORY DISCLAIMER:
       _scrollToBottom();
     } catch (e) {
       debugPrint("Gemini API Error: $e");
+      if (!mounted) return;
       setState(() {
-        _messages.add({'isBot':   true, 'text': 'Error: ${e.toString()}'});
+        _messages.add({'isBot': true, 'text': 'Error: ${e.toString()}'});
         _isLoading = false;
       });
       _scrollToBottom();

@@ -58,10 +58,14 @@ class CalculatorController extends ChangeNotifier {
       current: _state.selectedRegimen,
     );
     if (best != null && best != _state.selectedRegimen) {
+      final defaultLiquid = HospitalProfileService.defaultLiquidConcentrationFor(
+        _state.drug,
+        best,
+      );
       _state = _state.copyWith(
         selectedRegimen: best,
-        selectedLiquidConcentration: best.defaultLiquidConcentration,
-        clearLiquidConcentration: best.defaultLiquidConcentration == null,
+        selectedLiquidConcentration: defaultLiquid,
+        clearLiquidConcentration: defaultLiquid == null,
         clearResult: true,
         status: CalculatorUiStatus.empty,
       );
@@ -145,13 +149,18 @@ class CalculatorController extends ChangeNotifier {
       _isSyncingFromSession = false;
     }
 
+    final autoLiquid = autoRegimen != null
+        ? HospitalProfileService.defaultLiquidConcentrationFor(
+            _state.drug,
+            autoRegimen,
+          )
+        : null;
+
     _state = _state.copyWith(
       selectedRegimen: autoRegimen,
-      selectedLiquidConcentration: regimenChanged
-          ? autoRegimen?.defaultLiquidConcentration
-          : _state.selectedLiquidConcentration,
-      clearLiquidConcentration:
-          regimenChanged && autoRegimen?.defaultLiquidConcentration == null,
+      selectedLiquidConcentration:
+          regimenChanged ? autoLiquid : _state.selectedLiquidConcentration,
+      clearLiquidConcentration: regimenChanged && autoLiquid == null,
       weightKg: p.weightKg,
       heightCm: p.heightCm,
       ageYears: p.ageYears,
@@ -206,11 +215,17 @@ class CalculatorController extends ChangeNotifier {
   /// Selects a dosing regimen and clears previous calculation results.
   void selectRegimen(DosingRegimen? regimen) {
     _hasManuallySelectedRegimen = true;
+    final defaultLiquid = regimen != null
+        ? HospitalProfileService.defaultLiquidConcentrationFor(
+            _state.drug,
+            regimen,
+          )
+        : null;
     _state = _state.copyWith(
       selectedRegimen: regimen,
       clearRegimen: regimen == null,
-      selectedLiquidConcentration: regimen?.defaultLiquidConcentration,
-      clearLiquidConcentration: regimen?.defaultLiquidConcentration == null,
+      selectedLiquidConcentration: defaultLiquid,
+      clearLiquidConcentration: defaultLiquid == null,
       clearResult: true,
       status: CalculatorUiStatus.empty,
     );
