@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "hospital_id": "default_standard_thai_hospital",
+  "hospital_name_en": "Standard Thai Hospital Baseline (ISMP 2024)",
+  "hospital_name_th": "ค่ามาตรฐานโรงพยาบาลไทย (ISMP 2024)",
+  "high_alert_overrides": {
+    "added_drug_ids": [],
+    "removed_drug_ids": [],
+    "route_overrides": {}
+  },
+  "stocked_concentrations": {
+    "oral_liquids": {},
+    "iv_vial_concentrations_mg_per_ml": {}
+  },
+  "protocol_urls": []
+}

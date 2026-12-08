@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0.0",
+  "entries": [
+    {
+      "drug_id": "ampicillin",
+      "regimen_id": "neonatal__ampicillin_bacteremia_ga_pna",
+      "verified": false,
+      "verified_by": null,
+      "license_no": null,
+      "verified_date": null,
+      "source_checked": "AAP Red Book: 2021–2024 Report of the Committee on Infectious Diseases (32nd ed.) — Antibacterial drugs for neonates (Pending)"
+    },
+    {
+      "drug_id": "gentamicin",
+      "regimen_id": "neonatal__gentamicin_extended_interval_pma_pna",
+      "verified": false,
+      "verified_by": null,
+      "license_no": null,
+      "verified_date": null,
+      "source_checked": "NeoFax (Micromedex) neonatal drug monograph — dosing chart by PMA/PNA (Pending)"
+    },
+    {
+      "drug_id": "vancomycin",
+      "regimen_id": "neonatal__vancomycin_pma_pna",
+      "verified": false,
+      "verified_by": null,
+      "license_no": null,
+      "verified_date": null,
+      "source_checked": "NeoFax (Micromedex) neonatal drug monograph — dosing chart by PMA/PNA (Pending)"
+    },
+    {
+      "drug_id": "cefotaxime",
+      "regimen_id": "neonatal__cefotaxime_pma_pna",
+      "verified": false,
+      "verified_by": null,
+      "license_no": null,
+      "verified_date": null,
+      "source_checked": "NeoFax (Micromedex) neonatal drug monograph — dosing chart by PMA/PNA (Pending)"
+    },
+    {
+      "drug_id": "ceftazidime",
+      "regimen_id": "neonatal__ceftazidime_weight_pna",
+      "verified": false,
+      "verified_by": null,
+      "license_no": null,
+      "verified_date": null,
+      "source_checked": "Lexicomp Pediatric & Neonatal Dosage Handbook (Taketomo) — neonatal dosing section (Pending)"
+    },
+    {
+      "drug_id": "caffeine_citrate",
+      "regimen_id": "neonatal__caffeine_citrate_loading",
+      "verified": false,
+      "verified_by": null,
+      "license_no": null,
+      "verified_date": null,
+      "source_checked": "US FDA prescribing information — Caffeine Citrate (Cafcit) injection/oral solution (Pending)"
+    },
+    {
+      "drug_id": "caffeine_citrate",
+      "regimen_id": "neonatal__caffeine_citrate_maintenance",
+      "verified": false,
+      "verified_by": null,
+      "license_no": null,
+      "verified_date": null,
+      "source_checked": "US FDA prescribing information — Caffeine Citrate (Cafcit) injection/oral solution (Pending)"
+    },
+    {
+      "drug_id": "phenobarbital",
+      "regimen_id": "neonatal__phenobarbital_loading",
+      "verified": false,
+      "verified_by": null,
+      "license_no": null,
+      "verified_date": null,
+      "source_checked": "NeoFax (Micromedex) neonatal drug monograph — dosing chart by PMA/PNA (Pending)"
+    },
+    {
+      "drug_id": "phenobarbital",
+      "regimen_id": "neonatal__phenobarbital_maintenance",
+      "verified": false,
+      "verified_by": null,
+      "license_no": null,
+      "verified_date": null,
+      "source_checked": "NeoFax (Micromedex) neonatal drug monograph — dosing chart by PMA/PNA (Pending)"
+    }
+  ]
+}
